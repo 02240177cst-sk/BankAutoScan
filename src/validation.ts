@@ -1,0 +1,165 @@
+import { Draft, Fields } from './types';
+
+// A form is auto-ready only when OCR confidence is at least this high.
+export const CONF_THRESHOLD = 0.95;
+
+export type FieldStatus = 'ok' | 'check' | 'optional';
+
+export type FieldDef = {
+  key: string;
+  label: string;
+  page: 1 | 2;
+  section: string;
+  icon: string;
+  required?: boolean;
+  options?: string[];                    // tick-box fields: chosen by tapping in Review
+  ocr?: RegExp;                          // label to look for on the scanned page
+  nth?: number;                          // 0 = first time the label appears, 1 = second...
+  norm?: (v: string) => string;          // clean up what OCR read
+  validate?: (v: string) => boolean;     // rule for text fields
+  keyboard?: 'default' | 'email-address' | 'phone-pad' | 'number-pad' | 'numbers-and-punctuation';
+};
+
+// ---------- helpers ----------
+// Fix common OCR mix-ups inside numbers (O -> 0, l/I -> 1), keep digits only.
+export const fixDigits = (s: string) =>
+  s.replace(/[Oo]/g, '0').replace(/[lI|]/g, '1').replace(/\D/g, '');
+
+const strip975 = (d: string) => (d.length === 11 && d.startsWith('975') ? d.slice(3) : d);
+export const normPhone = (v: string) => {
+  const d = strip975(fixDigits(v));
+  return d === '975' ? '' : d;          // the form pre-prints "+975"
+};
+const validPhone = (v: string) => strip975(v.replace(/\D/g, '')).length === 8;   // 8 digits
+const validCid = (v: string) => /^\d{11}$/.test(v.trim());                        // 11 digits
+const normDate = (v: string) => v.replace(/\s+/g, '').replace(/[.\-]/g, '/');
+
+const YEAR = new Date().getFullYear();
+const validDate = (minY: number, maxY: number) => (v: string) => {   // DD/MM/YYYY
+  const m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return false;
+  const d = +m[1], mo = +m[2], y = +m[3];
+  if (y < minY || y > maxY) return false;
+  const t = new Date(y, mo - 1, d);
+  return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d;
+};
+const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+
+// ---------- every field on the two pages ----------
+export const FIELD_DEFS: FieldDef[] = [
+  // ===== PAGE 1: Customer Information Form (Retail) =====
+  { key: 'salutation', label: 'Salutation', page: 1, section: 'Personal details', icon: 'person-outline',
+    options: ['Mr.', 'Miss', 'Mrs.', 'Other'] },
+  { key: 'gender', label: 'Gender', page: 1, section: 'Personal details', icon: 'male-female-outline',
+    options: ['Male', 'Female', 'Others'] },
+  { key: 'fullName', label: 'Full name', page: 1, section: 'Personal details', icon: 'person-outline',
+    required: true, ocr: /^full\s*name/i,
+    validate: (v) => /^[A-Za-z][A-Za-z .'-]{2,}$/.test(v.trim()) },
+  { key: 'dob', label: 'Date of birth (DD/MM/YYYY)', page: 1, section: 'Personal details', icon: 'calendar-outline',
+    required: true, ocr: /^date\s*of\s*birth/i, norm: normDate,
+    validate: validDate(1900, YEAR), keyboard: 'numbers-and-punctuation' },
+  { key: 'nationality', label: 'Nationality', page: 1, section: 'Personal details', icon: 'flag-outline',
+    options: ['Bhutanese', 'Other'] },
+
+  { key: 'idType', label: 'ID type', page: 1, section: 'Identification', icon: 'card-outline',
+    options: ['CID', 'Work Permit', 'Resident Permit', 'Passport', 'Green Card', 'MOHCA Letter', 'Marriage Certificate', 'Other'] },
+  { key: 'cid', label: 'ID number (CID, 11 digits)', page: 1, section: 'Identification', icon: 'card-outline',
+    required: true, ocr: /^id\s*number/i, norm: fixDigits,
+    validate: validCid, keyboard: 'number-pad' },
+  { key: 'issuedOn', label: 'Issued on (DD/MM/YYYY)', page: 1, section: 'Identification', icon: 'calendar-outline',
+    ocr: /^issued\s*on/i, norm: normDate, validate: validDate(1950, YEAR), keyboard: 'numbers-and-punctuation' },
+  { key: 'expiresOn', label: 'Expires on (DD/MM/YYYY)', page: 1, section: 'Identification', icon: 'calendar-outline',
+    ocr: /^expires\s*on/i, norm: normDate, validate: validDate(YEAR - 1, YEAR + 60), keyboard: 'numbers-and-punctuation' },
+
+  { key: 'phone', label: 'Mobile number (8 digits)', page: 1, section: 'Contact', icon: 'call-outline',
+    required: true, ocr: /^mobile\s*number/i, nth: 0, norm: normPhone,
+    validate: validPhone, keyboard: 'phone-pad' },
+  { key: 'email', label: 'Email ID', page: 1, section: 'Contact', icon: 'mail-outline',
+    ocr: /^e-?mail(\s*id)?/i, validate: validEmail, keyboard: 'email-address' },
+  { key: 'taxPayerNo', label: 'Tax payer number', page: 1, section: 'Contact', icon: 'document-text-outline',
+    ocr: /^tax\s*payer\s*number/i },
+  { key: 'education', label: 'Education', page: 1, section: 'Contact', icon: 'school-outline',
+    options: ['Non-Graduate', 'Graduate', 'Post Graduate', 'Other'] },
+
+  { key: 'houseNo', label: 'House no.', page: 1, section: 'Permanent address', icon: 'home-outline', ocr: /^house\s*no/i },
+  { key: 'thramNo', label: 'Thram no.', page: 1, section: 'Permanent address', icon: 'home-outline', ocr: /^thram\s*no/i },
+  { key: 'village', label: 'Village', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^village/i },
+  { key: 'gewog', label: 'Gewog', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^gewog/i },
+  { key: 'dungkhag', label: 'Dungkhag', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^dungkhag/i },
+  { key: 'dzongkhag', label: 'Dzongkhag', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^dzongkhag/i },
+
+  { key: 'employment', label: 'Employment', page: 1, section: 'Employment', icon: 'briefcase-outline',
+    options: ['Employed', 'Self Employed', 'Unemployed', 'Other'] },
+  { key: 'employeeId', label: 'Employee ID', page: 1, section: 'Employment', icon: 'briefcase-outline', ocr: /^employee\s*id/i },
+  { key: 'organization', label: 'Name & address of organization', page: 1, section: 'Employment', icon: 'business-outline',
+    ocr: /^name\s*&\s*address\s*of\s*organi[sz]ation/i },
+  { key: 'designation', label: 'Current designation', page: 1, section: 'Employment', icon: 'ribbon-outline',
+    ocr: /^current\s*designation/i },
+
+  { key: 'guardianName', label: 'Guardian name', page: 1, section: 'Guardian (if unemployed)', icon: 'people-outline', ocr: /^name\s*:/i },
+  { key: 'guardianRelation', label: 'Relationship', page: 1, section: 'Guardian (if unemployed)', icon: 'people-outline', ocr: /^relationship/i },
+  { key: 'guardianPhone', label: 'Guardian mobile (8 digits)', page: 1, section: 'Guardian (if unemployed)', icon: 'call-outline',
+    ocr: /^mobile\s*number/i, nth: 1, norm: normPhone, validate: validPhone, keyboard: 'phone-pad' },
+  { key: 'guardianCid', label: 'Guardian CID (11 digits)', page: 1, section: 'Guardian (if unemployed)', icon: 'card-outline',
+    ocr: /^cid\s*number/i, norm: fixDigits, validate: validCid, keyboard: 'number-pad' },
+  { key: 'guardianAddress', label: 'Guardian address', page: 1, section: 'Guardian (if unemployed)', icon: 'location-outline',
+    ocr: /^address\s*:/i },
+
+  // ===== PAGE 2: Source of income + Spouse details =====
+  { key: 'sourceIncome', label: 'Source of income', page: 2, section: 'Source of income', icon: 'cash-outline',
+    options: ['Salary', 'Rental', 'Other'] },
+  { key: 'salaryRange', label: 'Gross annual salary', page: 2, section: 'Source of income', icon: 'cash-outline',
+    options: ['0-100,000', '100,001-300,000', '300,001-500,000', '501,000-1,000,000', '1,000,001-1,500,000', '1,500,000 & Above'] },
+
+  { key: 'maritalStatus', label: 'Marital status', page: 2, section: 'Spouse details', icon: 'heart-outline',
+    options: ['Single', 'Married', 'Divorced', 'Other'] },
+  { key: 'spouseName', label: 'Name of spouse', page: 2, section: 'Spouse details', icon: 'person-outline',
+    ocr: /^name\s*of\s*spouse/i },
+  { key: 'spouseCid', label: 'CID of spouse (11 digits)', page: 2, section: 'Spouse details', icon: 'card-outline',
+    ocr: /^cid\s*of\s*spouse/i, norm: fixDigits, validate: validCid, keyboard: 'number-pad' },
+  { key: 'spousePhone', label: 'Spouse mobile (8 digits)', page: 2, section: 'Spouse details', icon: 'call-outline',
+    ocr: /^mobile\s*number/i, nth: 0, norm: normPhone, validate: validPhone, keyboard: 'phone-pad' },
+  { key: 'spouseEducation', label: 'Education status', page: 2, section: 'Spouse details', icon: 'school-outline',
+    ocr: /^education\s*status/i },
+  { key: 'spouseEmployment', label: 'Employment details', page: 2, section: 'Spouse details', icon: 'briefcase-outline',
+    ocr: /^employment\s*details/i },
+  { key: 'children', label: 'Number of children', page: 2, section: 'Spouse details', icon: 'happy-outline',
+    ocr: /^number\s*of\s*children/i, norm: fixDigits, validate: (v) => /^\d{1,2}$/.test(v.trim()), keyboard: 'number-pad' },
+];
+
+export const REQUIRED_DEFS = FIELD_DEFS.filter((d) => d.required);
+
+// Fields grouped by page and section, in form order (used by the Review screen).
+export const FIELD_GROUPS: { page: 1 | 2; section: string; defs: FieldDef[] }[] = [];
+for (const d of FIELD_DEFS) {
+  const g = FIELD_GROUPS.find((x) => x.page === d.page && x.section === d.section);
+  if (g) g.defs.push(d);
+  else FIELD_GROUPS.push({ page: d.page, section: d.section, defs: [d] });
+}
+
+export const emptyFields = (): Fields => {
+  const f: Fields = {};
+  for (const d of FIELD_DEFS) f[d.key] = '';
+  return f;
+};
+
+// ---------- checking ----------
+export function fieldStatus(def: FieldDef, value: string | undefined): FieldStatus {
+  const v = (value ?? '').trim();
+  if (!v) return def.required ? 'check' : 'optional';
+  if (def.options) return def.options.includes(v) ? 'ok' : 'check';
+  return def.validate ? (def.validate(v) ? 'ok' : 'check') : 'ok';
+}
+
+// How many required fields are valid.
+export const progress = (f: Fields) => ({
+  valid: REQUIRED_DEFS.filter((d) => fieldStatus(d, f[d.key]) === 'ok').length,
+  total: REQUIRED_DEFS.length,
+});
+
+// Fields that are required-but-empty, or filled-but-invalid.
+export const problems = (f: Fields) =>
+  FIELD_DEFS.filter((d) => fieldStatus(d, f[d.key]) === 'check').length;
+
+// Ready = nothing to fix AND OCR confidence is high enough.
+export const isReady = (d: Draft) => problems(d.fields) === 0 && d.confidence >= CONF_THRESHOLD;
