@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Btn, Chip } from '../components';
+import { Btn, Chip, TickGroup } from '../components';
 import { useStore } from '../store';
-import { FIELD_GROUPS, fieldStatus, problems, progress } from '../validation';
+import { FIELD_GROUPS, fieldStatus, PAGE_COUNT, PAGE_NAMES, problems, progress } from '../validation';
 import { Draft, Fields, RootStackParamList } from '../types';
 import { C } from '../theme';
 
-const PAGE_TITLES = { 1: 'Page 1 · Customer information', 2: 'Page 2 · Spouse & income' };
+const PAGES = Array.from({ length: PAGE_COUNT }, (_, i) => i);
 
 export default function ReviewScreen({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Review'>) {
   const { draft, source } = route.params;
@@ -19,8 +19,8 @@ export default function ReviewScreen({ route, navigation }: NativeStackScreenPro
   const edited: Draft = { ...draft, fields };
   const prog = progress(fields);
   const bad = problems(fields);
-  const bothPages = !!draft.photos[0] && !!draft.photos[1];
-  const canRegister = bad === 0 && bothPages;
+  const allPages = PAGES.every((i) => !!draft.photos[i]);
+  const canRegister = bad === 0 && allPages;
 
   const onSave = async () => {
     if (source === 'scan') setScanDraft(edited);   // just update the scan card
@@ -45,14 +45,14 @@ export default function ReviewScreen({ route, navigation }: NativeStackScreenPro
           {draft.formId} · {prog.valid} of {prog.total} required fields valid
         </Text>
 
-        {/* Photos of the two pages, to compare against the fields below */}
+        {/* Photos of the pages, to compare against the fields below */}
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-          {[0, 1].map((i) => {
+          {PAGES.map((i) => {
             const uri = draft.photos[i];
             const real = uri && uri !== 'demo';
             return (
               <TouchableOpacity key={i} disabled={!real} onPress={() => real && setZoom(uri!)}
-                style={{ flex: 1, height: 110, borderRadius: 8, overflow: 'hidden', backgroundColor: C.card,
+                style={{ flex: 1, height: 120, borderRadius: 8, overflow: 'hidden', backgroundColor: C.card,
                   borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
                 {real ? <Image source={{ uri: uri! }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                   : <Text style={{ color: C.sub, fontSize: 12 }}>{uri === 'demo' ? 'Demo page' : 'Not captured'}</Text>}
@@ -69,7 +69,7 @@ export default function ReviewScreen({ route, navigation }: NativeStackScreenPro
             <View key={g.page + g.section}>
               {header && (
                 <Text style={{ fontSize: 17, fontWeight: '700', color: C.primary, marginTop: 14, marginBottom: 4 }}>
-                  {PAGE_TITLES[g.page]}
+                  Page {g.page} · {PAGE_NAMES[g.page - 1]}
                 </Text>
               )}
               <Text style={{ fontSize: 14, fontWeight: '700', color: C.text, marginTop: 12, marginBottom: 6 }}>
@@ -82,24 +82,18 @@ export default function ReviewScreen({ route, navigation }: NativeStackScreenPro
                   <View key={f.key} style={{ marginBottom: 12 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4, gap: 6 }}>
                       <Text style={{ color: C.sub, fontSize: 12, flexShrink: 1 }}>{f.label}{f.required ? ' *' : ''}</Text>
-                      <Chip text={status === 'ok' ? 'Verified' : status === 'check' ? 'Check' : 'Optional'}
-                        tone={status === 'ok' ? 'ok' : status === 'check' ? 'warn' : 'muted'} />
+                      {f.options ? (
+                        <Chip text={fields[f.key] ? 'Ticked' : 'Not ticked'}
+                          tone={fields[f.key] ? 'ok' : f.required ? 'warn' : 'muted'} />
+                      ) : (
+                        <Chip text={status === 'ok' ? 'Verified' : status === 'check' ? 'Check' : 'Optional'}
+                          tone={status === 'ok' ? 'ok' : status === 'check' ? 'warn' : 'muted'} />
+                      )}
                     </View>
 
                     {f.options ? (
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {f.options.map((o) => {
-                          const on = fields[f.key] === o;
-                          return (
-                            <TouchableOpacity key={o} disabled={readOnly}
-                              onPress={() => set(f.key, on ? '' : o)}
-                              style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1,
-                                borderColor: on ? C.primary : C.border, backgroundColor: on ? C.tint : C.bg }}>
-                              <Text style={{ color: on ? C.primary : C.text, fontWeight: on ? '700' : '400', fontSize: 13 }}>{o}</Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
+                      <TickGroup options={f.options} value={fields[f.key] ?? ''} disabled={readOnly}
+                        onChange={(v) => set(f.key, v)} />
                     ) : (
                       <TextInput
                         value={fields[f.key] ?? ''}
@@ -120,8 +114,8 @@ export default function ReviewScreen({ route, navigation }: NativeStackScreenPro
 
         {!readOnly && (
           <>
-            {!bothPages && (
-              <Text style={{ color: C.warn, marginVertical: 6 }}>Both pages must be captured before registering.</Text>
+            {!allPages && (
+              <Text style={{ color: C.warn, marginVertical: 6 }}>All {PAGE_COUNT} pages must be captured before registering.</Text>
             )}
             {bad > 0 && (
               <Text style={{ color: C.warn, marginVertical: 6 }}>{bad} field(s) marked “Check” need fixing before registering.</Text>

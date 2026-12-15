@@ -1,24 +1,34 @@
-import { Draft, Fields } from './types';
-import { emptyFields, FIELD_DEFS } from './validation';
+import { Draft, Fields, PageNo } from './types';
+import { emptyFields, FIELD_DEFS, PAGE_COUNT } from './validation';
 
-// ---------- Demo mode: three sample forms ----------
+// ---------- Demo mode: three sample forms (each has 3 pages) ----------
 const sample = (confidence: number, f: Fields): Draft => {
   const fields = { ...emptyFields(), ...f };
-  return { formId: fields.cid, confidence, fields, photos: ['demo', 'demo'] };
+  return { formId: fields.cid, confidence, fields, photos: ['demo', 'demo', 'demo'] };
 };
 
 export const SAMPLES: Draft[] = [
   sample(0.994, {
+    // page 1: saving account opening form
+    branch: 'Thimphu', accDate: '15/12/2026', accName: 'Tashi Dorji',
+    accountType: 'Normal Savings', currency: 'Nu.', modeOfOperation: 'Single',
+    smsMobile: '17382947', mPay: 'Yes', internetBanking: 'Yes', atmCard: 'Yes', chequeBook: 'No',
+    // page 2: customer information
     salutation: 'Mr.', gender: 'Male', fullName: 'Tashi Dorji', dob: '14/08/1995', nationality: 'Bhutanese',
     idType: 'CID', cid: '10901000123', issuedOn: '10/03/2018', expiresOn: '09/03/2028',
     phone: '17382947', email: 'tashi.dorji@example.com', taxPayerNo: 'TPN-48213', education: 'Graduate',
     houseNo: 'H-42', thramNo: '1234', village: 'Chang', gewog: 'Chang', dzongkhag: 'Thimphu',
     employment: 'Employed', employeeId: 'EMP-2041', organization: 'Sample College, Thimphu', designation: 'Lecturer',
+    // page 3: income and spouse
     sourceIncome: 'Salary', salaryRange: '300,001-500,000',
     maritalStatus: 'Married', spouseName: 'Pema Lhamo', spouseCid: '11205003456', spousePhone: '77210448',
     spouseEducation: 'Graduate', spouseEmployment: 'Teacher', children: '2',
   }),
   sample(0.981, {
+    branch: 'Punakha', accDate: '15/12/2026', accName: 'Karma Wangchuk',
+    accountType: 'Normal Savings', currency: 'Nu.', modeOfOperation: 'Any One',
+    jh1Name: 'Pema Wangmo', jh1Cid: '10805001234', jh1Bnb: 'Yes', jh1Acc: '100200300',
+    smsMobile: '77210448', mPay: 'Yes', internetBanking: 'No', atmCard: 'Yes', chequeBook: 'No',
     salutation: 'Mr.', gender: 'Male', fullName: 'Karma Wangchuk', dob: '03/02/1998', nationality: 'Bhutanese',
     idType: 'CID', cid: '10710009876', issuedOn: '21/06/2019', expiresOn: '20/06/2029',
     phone: '77210448', email: 'karma.w@example.com', education: 'Post Graduate',
@@ -26,8 +36,12 @@ export const SAMPLES: Draft[] = [
     employment: 'Self Employed', organization: 'Karma Crafts, Punakha', designation: 'Owner',
     sourceIncome: 'Other', salaryRange: '100,001-300,000', maritalStatus: 'Single',
   }),
-  // Deliberately flawed (10-digit CID, short phone, bad email) to show the "needs review" path.
+  // Deliberately flawed (10-digit CIDs, short phone, bad email) to show the "needs review" path.
   sample(0.91, {
+    branch: 'Paro', accDate: '15/12/2026', accName: 'Sonam Choden',
+    accountType: 'Pensioners Savings', currency: 'Nu.', modeOfOperation: 'Any Two',
+    jh1Name: 'Dorji Wangmo', jh1Cid: '1080500123', jh1Bnb: 'No', smsMobile: '171',
+    mPay: 'No', internetBanking: 'No', atmCard: 'Yes', chequeBook: 'Yes',
     salutation: 'Miss', gender: 'Female', fullName: 'Sonam Choden', dob: '11/09/1992', nationality: 'Bhutanese',
     idType: 'CID', cid: '1130500234', phone: '1721', email: 'sonam@example',
     dzongkhag: 'Paro', employment: 'Employed', organization: 'Sample Hospital, Paro',
@@ -43,7 +57,10 @@ export const nextSample = (): Draft => {
 };
 
 export const emptyDraft = (): Draft => ({
-  formId: `FORM-${Date.now()}`, confidence: 0, fields: emptyFields(), photos: [null, null],
+  formId: `FORM-${Date.now()}`,
+  confidence: 0,
+  fields: emptyFields(),
+  photos: Array.from({ length: PAGE_COUNT }, () => null),
 });
 
 // ---------- Live mode: OCR.space (one call per page) ----------
@@ -57,7 +74,7 @@ export async function ocrText(base64: string, apiKey: string): Promise<string> {
   body.append('language', 'eng');
   body.append('OCREngine', '2');
   body.append('scale', 'true');
-  body.append('isTable', 'true');            // the form is a table: keep it line by line
+  body.append('isTable', 'true');            // the forms are tables: keep them line by line
   body.append('detectOrientation', 'true');
 
   const res = await fetch('https://api.ocr.space/parse/image', {
@@ -79,19 +96,43 @@ export async function ocrText(base64: string, apiKey: string): Promise<string> {
 
 // ---------- Reading the fields (upper/lower case does not matter) ----------
 
-// Every label phrase on the form. Used to split lines where two cells ended up side by side.
-const EXTRA_LABELS = [
-  'permanent\\s*address', 'employment\\s*&\\s*correspondence\\s*address',
-  'if\\s*unemployed\\s*provide\\s*guardian\\s*details', 'salutation', 'gender', 'nationality',
-  'id\\s*type', 'education\\s*:', 'employment\\s*:', 'marital\\s*status', 'dependents',
-  'source\\(?s?\\)?\\s*of\\s*income', 'gross\\s*annual\\s*salary', 'spouse\\s*details', 'others\\s*:',
-];
-const LABEL_SOURCES = [
-  ...FIELD_DEFS.filter((d) => d.ocr).map((d) => d.ocr!.source.replace(/^\^/, '')),
-  ...EXTRA_LABELS,
-];
-const SPLIT_AT = new RegExp('\\b(?:' + LABEL_SOURCES.join('|') + ')', 'gi');
-const LABEL_START = new RegExp('^\\b(?:' + LABEL_SOURCES.join('|') + ')', 'i');
+// Label phrases that are not fields themselves, per page. Used to split lines where two
+// cells ended up side by side, and to know where a value stops.
+const EXTRA_LABELS: Record<PageNo, string[]> = {
+  1: [
+    'customer\\s*detail', 'account\\s*type', 'currency', 'mode\\s*of\\s*operation',
+    'joint\\s*holder\\s*details', 'joint\\s*holder\\s*[1-4]\\s*:', 'facilities\\s*required',
+    'cid\\s*no\\.?', 'has\\s*bnb', 'for\\s*sms\\s*alert',
+    '(?:\\d\\.\\s*)?mpay', '(?:\\d\\.\\s*)?internet\\s*banking', '(?:\\d\\.\\s*)?atm\\s*\\/?\\s*debit\\s*card',
+    '(?:\\d\\.\\s*)?cheque\\s*book',
+  ],
+  2: [
+    'permanent\\s*address', 'employment\\s*&\\s*correspondence\\s*address',
+    'if\\s*unemployed\\s*provide\\s*guardian\\s*details', 'salutation', 'gender', 'nationality',
+    'id\\s*type', 'education\\s*:', 'employment\\s*:',
+  ],
+  3: [
+    'marital\\s*status', 'dependents', 'source\\(?s?\\)?\\s*of\\s*income', 'gross\\s*annual\\s*salary',
+    'spouse\\s*details', 'others\\s*:',
+  ],
+};
+
+const labelCache: Partial<Record<PageNo, { split: RegExp; start: RegExp }>> = {};
+function labelsFor(page: PageNo) {
+  let c = labelCache[page];
+  if (!c) {
+    const src = [
+      ...FIELD_DEFS.filter((d) => d.page === page && d.ocr).map((d) => d.ocr!.source.replace(/^\^/, '')),
+      ...EXTRA_LABELS[page],
+    ];
+    c = {
+      split: new RegExp('\\b(?:' + src.join('|') + ')', 'gi'),
+      start: new RegExp('^\\b(?:' + src.join('|') + ')', 'i'),
+    };
+    labelCache[page] = c;
+  }
+  return c;
+}
 
 const clean = (s: string) =>
   s.replace(/\(?\s*dd\s*\/\s*mm\s*\/\s*yyyy\s*\)?/gi, '')
@@ -100,7 +141,7 @@ const clean = (s: string) =>
    .trim();
 
 // Finds the label, then takes the rest of the line, or the next line if it is not a label.
-function grab(lines: string[], label: RegExp, nth: number): string {
+function grab(lines: string[], label: RegExp, nth: number, start: RegExp): string {
   let seen = 0;
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(label);
@@ -109,30 +150,46 @@ function grab(lines: string[], label: RegExp, nth: number): string {
     const rest = clean(lines[i].slice((m.index ?? 0) + m[0].length));
     if (rest) return rest;
     const next = lines[i + 1] ?? '';
-    return LABEL_START.test(next) ? '' : clean(next);
+    return start.test(next) ? '' : clean(next);
   }
   return '';
 }
 
+// One row of the joint-holder table: "Joint Holder 1:  <name>  <11-digit CID>  Yes No  <A/c no.>"
+function jointRow(lines: string[], n: number, start: RegExp) {
+  const row = grab(lines, new RegExp(`^joint\\s*holder\\s*${n}\\s*:?`, 'i'), 0, start);
+  const cid = row.match(/\d{11}/)?.[0] ?? '';
+  const rest = row.replace(cid, ' ');
+  const acc = rest.match(/\d{6,16}/)?.[0] ?? '';
+  const name = rest.replace(acc, ' ').replace(/\b(yes|no)\b/gi, ' ')
+    .replace(/[^A-Za-z .'-]/g, ' ').replace(/\s+/g, ' ').trim();
+  return { name, cid, acc };
+}
+
 // Reads every text field that lives on the given page.
-export function parsePage(text: string, page: 1 | 2): Fields {
+export function parsePage(text: string, page: PageNo): Fields {
+  const { split, start } = labelsFor(page);
   const lines = text
-    .replace(SPLIT_AT, (m) => '\n' + m)
+    .replace(split, (m) => '\n' + m)
     .split('\n').map((l) => l.trim()).filter(Boolean);
   const out: Fields = {};
   for (const d of FIELD_DEFS) {
-    if (d.page !== page || !d.ocr) continue;
-    const raw = grab(lines, d.ocr, d.nth ?? 0);
+    if (d.page !== page) continue;
+    let raw: string;
+    if (d.row) raw = jointRow(lines, d.row.n, start)[d.row.part];
+    else if (d.ocr) raw = grab(lines, d.ocr, d.nth ?? 0, start);
+    else continue;                      // tick-box fields are set by tapping
     out[d.key] = d.norm ? d.norm(raw) : raw;
   }
   return out;
 }
 
 // Adds one scanned page to the form being built.
-export function mergePage(prev: Draft | null, page: 1 | 2, text: string, uri: string): Draft {
+export function mergePage(prev: Draft | null, page: PageNo, text: string, uri: string): Draft {
   const base = prev ?? emptyDraft();
-  const fields = { ...base.fields, ...parsePage(text, page) };
+  const fields = { ...base.fields, ...(text.trim() ? parsePage(text, page) : {}) };
   const photos = [...base.photos];
+  while (photos.length < PAGE_COUNT) photos.push(null);
   photos[page - 1] = uri;
   return {
     formId: /^\d{11}$/.test(fields.cid) ? fields.cid : base.formId,

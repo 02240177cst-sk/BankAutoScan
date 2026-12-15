@@ -1,4 +1,4 @@
-import { Draft, Fields } from './types';
+import { Draft, Fields, PageNo } from './types';
 
 // A form is auto-ready only when OCR confidence is at least this high.
 export const CONF_THRESHOLD = 0.95;
@@ -8,12 +8,13 @@ export type FieldStatus = 'ok' | 'check' | 'optional';
 export type FieldDef = {
   key: string;
   label: string;
-  page: 1 | 2;
+  page: PageNo;
   section: string;
   icon: string;
   required?: boolean;
   options?: string[];                    // tick-box fields: chosen by tapping in Review
   ocr?: RegExp;                          // label to look for on the scanned page
+  row?: { n: number; part: 'name' | 'cid' | 'acc' };   // joint-holder table row
   nth?: number;                          // 0 = first time the label appears, 1 = second...
   norm?: (v: string) => string;          // clean up what OCR read
   validate?: (v: string) => boolean;     // rule for text fields
@@ -32,7 +33,7 @@ export const normPhone = (v: string) => {
 };
 const validPhone = (v: string) => strip975(v.replace(/\D/g, '')).length === 8;   // 8 digits
 const validCid = (v: string) => /^\d{11}$/.test(v.trim());                        // 11 digits
-const normDate = (v: string) => v.replace(/\s+/g, '').replace(/[.\-]/g, '/');
+const normDate = (v: string) => v.replace(/\s+/g, '').replace(/[.\-|]/g, '/');
 
 const YEAR = new Date().getFullYear();
 const validDate = (minY: number, maxY: number) => (v: string) => {   // DD/MM/YYYY
@@ -45,92 +46,146 @@ const validDate = (minY: number, maxY: number) => (v: string) => {   // DD/MM/YY
 };
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
-// ---------- every field on the two pages ----------
+// ---------- every field on the three pages ----------
+export const PAGE_COUNT = 3;
+export const PAGE_NAMES = ['Saving account opening', 'Customer information', 'Spouse & income'];
+
+// Boxed fields (date, SMS mobile): the printed box borders can be read as "|", so drop them
+// instead of turning them into digits.
+const fixBoxDigits = (v: string) => fixDigits(v.replace(/[|\[\]]/g, ' '));
+const normBoxDate = (v: string) => {            // date written in boxes: 1 2 0 3 2 0 2 6
+  const d = fixBoxDigits(v);
+  return d.length === 8 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : normDate(v);
+};
+const normBoxPhone = (v: string) => {
+  const d = strip975(fixBoxDigits(v));
+  return d === '975' ? '' : d;
+};
+const normName = (v: string) => v.replace(/[^A-Za-z .'-]/g, ' ').replace(/\s+/g, ' ').trim();
+const validName = (v: string) => (v.match(/[A-Za-z]/g) || []).length >= 3 && !/\d/.test(v);
+const YES_NO = ['Yes', 'No'];
+
+const JOINT_DEFS: FieldDef[] = [1, 2, 3, 4].flatMap((n): FieldDef[] => {
+  const section = 'Joint holders (not needed for Single)';
+  return [
+    { key: `jh${n}Name`, label: `Joint holder ${n} · name`, page: 1, section, icon: 'people-outline',
+      row: { n, part: 'name' } },
+    { key: `jh${n}Cid`, label: `Joint holder ${n} · CID (11 digits)`, page: 1, section, icon: 'card-outline',
+      row: { n, part: 'cid' }, norm: fixDigits, validate: validCid, keyboard: 'number-pad' },
+    { key: `jh${n}Bnb`, label: `Joint holder ${n} · has BNB A/C`, page: 1, section, icon: 'business-outline',
+      options: YES_NO },
+    { key: `jh${n}Acc`, label: `Joint holder ${n} · A/c no.`, page: 1, section, icon: 'document-text-outline',
+      row: { n, part: 'acc' }, norm: fixDigits, keyboard: 'number-pad' },
+  ];
+});
+
 export const FIELD_DEFS: FieldDef[] = [
-  // ===== PAGE 1: Customer Information Form (Retail) =====
-  { key: 'salutation', label: 'Salutation', page: 1, section: 'Personal details', icon: 'person-outline',
+  // ===== PAGE 1: Saving Account Opening Form =====
+  { key: 'branch', label: 'Branch', page: 1, section: 'Account details', icon: 'business-outline', ocr: /^branch/i },
+  { key: 'accDate', label: 'Date (DD/MM/YYYY)', page: 1, section: 'Account details', icon: 'calendar-outline',
+    ocr: /^date\s*:/i, norm: normBoxDate, validate: validDate(YEAR - 1, YEAR + 1), keyboard: 'numbers-and-punctuation' },
+  { key: 'accName', label: 'Name (account holder)', page: 1, section: 'Account details', icon: 'person-outline',
+    required: true, ocr: /^name\s*:/i, norm: normName, validate: validName },
+  { key: 'accountType', label: 'Account type', page: 1, section: 'Account details', icon: 'wallet-outline',
+    required: true, options: ['Normal Savings', 'Pensioners Savings'] },
+  { key: 'currency', label: 'Currency', page: 1, section: 'Account details', icon: 'cash-outline', options: ['Nu.'] },
+  { key: 'modeOfOperation', label: 'Mode of operation', page: 1, section: 'Account details', icon: 'git-branch-outline',
+    required: true, options: ['Single', 'Any One', 'Any Two', 'All'] },
+
+  ...JOINT_DEFS,
+
+  { key: 'smsMobile', label: 'Mobile no. for SMS alert (8 digits)', page: 1, section: 'Facilities required', icon: 'call-outline',
+    ocr: /^(?:\d\.\s*)?mobile\s*no/i, norm: normBoxPhone, validate: validPhone, keyboard: 'phone-pad' },
+  { key: 'mPay', label: 'mPay', page: 1, section: 'Facilities required', icon: 'phone-portrait-outline', options: YES_NO },
+  { key: 'internetBanking', label: 'Internet banking', page: 1, section: 'Facilities required', icon: 'globe-outline', options: YES_NO },
+  { key: 'atmCard', label: 'ATM / debit card', page: 1, section: 'Facilities required', icon: 'card-outline', options: YES_NO },
+  { key: 'chequeBook', label: 'Cheque book', page: 1, section: 'Facilities required', icon: 'book-outline', options: YES_NO },
+
+  // ===== PAGE 2: Customer Information Form (Retail) =====
+  { key: 'salutation', label: 'Salutation', page: 2, section: 'Personal details', icon: 'person-outline',
     options: ['Mr.', 'Miss', 'Mrs.', 'Other'] },
-  { key: 'gender', label: 'Gender', page: 1, section: 'Personal details', icon: 'male-female-outline',
+  { key: 'gender', label: 'Gender', page: 2, section: 'Personal details', icon: 'male-female-outline',
     options: ['Male', 'Female', 'Others'] },
-  { key: 'fullName', label: 'Full name', page: 1, section: 'Personal details', icon: 'person-outline',
+  { key: 'fullName', label: 'Full name', page: 2, section: 'Personal details', icon: 'person-outline',
     required: true, ocr: /^full\s*name/i,
-    validate: (v) => /^[A-Za-z][A-Za-z .'-]{2,}$/.test(v.trim()) },
-  { key: 'dob', label: 'Date of birth (DD/MM/YYYY)', page: 1, section: 'Personal details', icon: 'calendar-outline',
+    norm: (v) => v.replace(/[^A-Za-z .'-]/g, ' ').replace(/\s+/g, ' ').trim(),
+    validate: (v) => (v.match(/[A-Za-z]/g) || []).length >= 3 && !/\d/.test(v) },
+  { key: 'dob', label: 'Date of birth (DD/MM/YYYY)', page: 2, section: 'Personal details', icon: 'calendar-outline',
     required: true, ocr: /^date\s*of\s*birth/i, norm: normDate,
     validate: validDate(1900, YEAR), keyboard: 'numbers-and-punctuation' },
-  { key: 'nationality', label: 'Nationality', page: 1, section: 'Personal details', icon: 'flag-outline',
+  { key: 'nationality', label: 'Nationality', page: 2, section: 'Personal details', icon: 'flag-outline',
     options: ['Bhutanese', 'Other'] },
 
-  { key: 'idType', label: 'ID type', page: 1, section: 'Identification', icon: 'card-outline',
+  { key: 'idType', label: 'ID type', page: 2, section: 'Identification', icon: 'card-outline',
     options: ['CID', 'Work Permit', 'Resident Permit', 'Passport', 'Green Card', 'MOHCA Letter', 'Marriage Certificate', 'Other'] },
-  { key: 'cid', label: 'ID number (CID, 11 digits)', page: 1, section: 'Identification', icon: 'card-outline',
+  { key: 'cid', label: 'ID number (CID, 11 digits)', page: 2, section: 'Identification', icon: 'card-outline',
     required: true, ocr: /^id\s*number/i, norm: fixDigits,
     validate: validCid, keyboard: 'number-pad' },
-  { key: 'issuedOn', label: 'Issued on (DD/MM/YYYY)', page: 1, section: 'Identification', icon: 'calendar-outline',
+  { key: 'issuedOn', label: 'Issued on (DD/MM/YYYY)', page: 2, section: 'Identification', icon: 'calendar-outline',
     ocr: /^issued\s*on/i, norm: normDate, validate: validDate(1950, YEAR), keyboard: 'numbers-and-punctuation' },
-  { key: 'expiresOn', label: 'Expires on (DD/MM/YYYY)', page: 1, section: 'Identification', icon: 'calendar-outline',
+  { key: 'expiresOn', label: 'Expires on (DD/MM/YYYY)', page: 2, section: 'Identification', icon: 'calendar-outline',
     ocr: /^expires\s*on/i, norm: normDate, validate: validDate(YEAR - 1, YEAR + 60), keyboard: 'numbers-and-punctuation' },
 
-  { key: 'phone', label: 'Mobile number (8 digits)', page: 1, section: 'Contact', icon: 'call-outline',
+  { key: 'phone', label: 'Mobile number (8 digits)', page: 2, section: 'Contact', icon: 'call-outline',
     required: true, ocr: /^mobile\s*number/i, nth: 0, norm: normPhone,
     validate: validPhone, keyboard: 'phone-pad' },
-  { key: 'email', label: 'Email ID', page: 1, section: 'Contact', icon: 'mail-outline',
+  { key: 'email', label: 'Email ID', page: 2, section: 'Contact', icon: 'mail-outline',
     ocr: /^e-?mail(\s*id)?/i, validate: validEmail, keyboard: 'email-address' },
-  { key: 'taxPayerNo', label: 'Tax payer number', page: 1, section: 'Contact', icon: 'document-text-outline',
+  { key: 'taxPayerNo', label: 'Tax payer number', page: 2, section: 'Contact', icon: 'document-text-outline',
     ocr: /^tax\s*payer\s*number/i },
-  { key: 'education', label: 'Education', page: 1, section: 'Contact', icon: 'school-outline',
+  { key: 'education', label: 'Education', page: 2, section: 'Contact', icon: 'school-outline',
     options: ['Non-Graduate', 'Graduate', 'Post Graduate', 'Other'] },
 
-  { key: 'houseNo', label: 'House no.', page: 1, section: 'Permanent address', icon: 'home-outline', ocr: /^house\s*no/i },
-  { key: 'thramNo', label: 'Thram no.', page: 1, section: 'Permanent address', icon: 'home-outline', ocr: /^thram\s*no/i },
-  { key: 'village', label: 'Village', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^village/i },
-  { key: 'gewog', label: 'Gewog', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^gewog/i },
-  { key: 'dungkhag', label: 'Dungkhag', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^dungkhag/i },
-  { key: 'dzongkhag', label: 'Dzongkhag', page: 1, section: 'Permanent address', icon: 'location-outline', ocr: /^dzongkhag/i },
+  { key: 'houseNo', label: 'House no.', page: 2, section: 'Permanent address', icon: 'home-outline', ocr: /^house\s*no/i },
+  { key: 'thramNo', label: 'Thram no.', page: 2, section: 'Permanent address', icon: 'home-outline', ocr: /^thram\s*no/i },
+  { key: 'village', label: 'Village', page: 2, section: 'Permanent address', icon: 'location-outline', ocr: /^village/i },
+  { key: 'gewog', label: 'Gewog', page: 2, section: 'Permanent address', icon: 'location-outline', ocr: /^gewog/i },
+  { key: 'dungkhag', label: 'Dungkhag', page: 2, section: 'Permanent address', icon: 'location-outline', ocr: /^dungkhag/i },
+  { key: 'dzongkhag', label: 'Dzongkhag', page: 2, section: 'Permanent address', icon: 'location-outline', ocr: /^dzongkhag/i },
 
-  { key: 'employment', label: 'Employment', page: 1, section: 'Employment', icon: 'briefcase-outline',
+  { key: 'employment', label: 'Employment', page: 2, section: 'Employment', icon: 'briefcase-outline',
     options: ['Employed', 'Self Employed', 'Unemployed', 'Other'] },
-  { key: 'employeeId', label: 'Employee ID', page: 1, section: 'Employment', icon: 'briefcase-outline', ocr: /^employee\s*id/i },
-  { key: 'organization', label: 'Name & address of organization', page: 1, section: 'Employment', icon: 'business-outline',
+  { key: 'employeeId', label: 'Employee ID', page: 2, section: 'Employment', icon: 'briefcase-outline', ocr: /^employee\s*id/i },
+  { key: 'organization', label: 'Name & address of organization', page: 2, section: 'Employment', icon: 'business-outline',
     ocr: /^name\s*&\s*address\s*of\s*organi[sz]ation/i },
-  { key: 'designation', label: 'Current designation', page: 1, section: 'Employment', icon: 'ribbon-outline',
+  { key: 'designation', label: 'Current designation', page: 2, section: 'Employment', icon: 'ribbon-outline',
     ocr: /^current\s*designation/i },
 
-  { key: 'guardianName', label: 'Guardian name', page: 1, section: 'Guardian (if unemployed)', icon: 'people-outline', ocr: /^name\s*:/i },
-  { key: 'guardianRelation', label: 'Relationship', page: 1, section: 'Guardian (if unemployed)', icon: 'people-outline', ocr: /^relationship/i },
-  { key: 'guardianPhone', label: 'Guardian mobile (8 digits)', page: 1, section: 'Guardian (if unemployed)', icon: 'call-outline',
+  { key: 'guardianName', label: 'Guardian name', page: 2, section: 'Guardian (if unemployed)', icon: 'people-outline', ocr: /^name\s*:/i },
+  { key: 'guardianRelation', label: 'Relationship', page: 2, section: 'Guardian (if unemployed)', icon: 'people-outline', ocr: /^relationship/i },
+  { key: 'guardianPhone', label: 'Guardian mobile (8 digits)', page: 2, section: 'Guardian (if unemployed)', icon: 'call-outline',
     ocr: /^mobile\s*number/i, nth: 1, norm: normPhone, validate: validPhone, keyboard: 'phone-pad' },
-  { key: 'guardianCid', label: 'Guardian CID (11 digits)', page: 1, section: 'Guardian (if unemployed)', icon: 'card-outline',
+  { key: 'guardianCid', label: 'Guardian CID (11 digits)', page: 2, section: 'Guardian (if unemployed)', icon: 'card-outline',
     ocr: /^cid\s*number/i, norm: fixDigits, validate: validCid, keyboard: 'number-pad' },
-  { key: 'guardianAddress', label: 'Guardian address', page: 1, section: 'Guardian (if unemployed)', icon: 'location-outline',
+  { key: 'guardianAddress', label: 'Guardian address', page: 2, section: 'Guardian (if unemployed)', icon: 'location-outline',
     ocr: /^address\s*:/i },
 
-  // ===== PAGE 2: Source of income + Spouse details =====
-  { key: 'sourceIncome', label: 'Source of income', page: 2, section: 'Source of income', icon: 'cash-outline',
+  // ===== PAGE 3: Source of income + Spouse details =====
+  { key: 'sourceIncome', label: 'Source of income', page: 3, section: 'Source of income', icon: 'cash-outline',
     options: ['Salary', 'Rental', 'Other'] },
-  { key: 'salaryRange', label: 'Gross annual salary', page: 2, section: 'Source of income', icon: 'cash-outline',
+  { key: 'salaryRange', label: 'Gross annual salary', page: 3, section: 'Source of income', icon: 'cash-outline',
     options: ['0-100,000', '100,001-300,000', '300,001-500,000', '501,000-1,000,000', '1,000,001-1,500,000', '1,500,000 & Above'] },
 
-  { key: 'maritalStatus', label: 'Marital status', page: 2, section: 'Spouse details', icon: 'heart-outline',
+  { key: 'maritalStatus', label: 'Marital status', page: 3, section: 'Spouse details', icon: 'heart-outline',
     options: ['Single', 'Married', 'Divorced', 'Other'] },
-  { key: 'spouseName', label: 'Name of spouse', page: 2, section: 'Spouse details', icon: 'person-outline',
+  { key: 'spouseName', label: 'Name of spouse', page: 3, section: 'Spouse details', icon: 'person-outline',
     ocr: /^name\s*of\s*spouse/i },
-  { key: 'spouseCid', label: 'CID of spouse (11 digits)', page: 2, section: 'Spouse details', icon: 'card-outline',
+  { key: 'spouseCid', label: 'CID of spouse (11 digits)', page: 3, section: 'Spouse details', icon: 'card-outline',
     ocr: /^cid\s*of\s*spouse/i, norm: fixDigits, validate: validCid, keyboard: 'number-pad' },
-  { key: 'spousePhone', label: 'Spouse mobile (8 digits)', page: 2, section: 'Spouse details', icon: 'call-outline',
+  { key: 'spousePhone', label: 'Spouse mobile (8 digits)', page: 3, section: 'Spouse details', icon: 'call-outline',
     ocr: /^mobile\s*number/i, nth: 0, norm: normPhone, validate: validPhone, keyboard: 'phone-pad' },
-  { key: 'spouseEducation', label: 'Education status', page: 2, section: 'Spouse details', icon: 'school-outline',
+  { key: 'spouseEducation', label: 'Education status', page: 3, section: 'Spouse details', icon: 'school-outline',
     ocr: /^education\s*status/i },
-  { key: 'spouseEmployment', label: 'Employment details', page: 2, section: 'Spouse details', icon: 'briefcase-outline',
+  { key: 'spouseEmployment', label: 'Employment details', page: 3, section: 'Spouse details', icon: 'briefcase-outline',
     ocr: /^employment\s*details/i },
-  { key: 'children', label: 'Number of children', page: 2, section: 'Spouse details', icon: 'happy-outline',
+  { key: 'children', label: 'Number of children', page: 3, section: 'Spouse details', icon: 'happy-outline',
     ocr: /^number\s*of\s*children/i, norm: fixDigits, validate: (v) => /^\d{1,2}$/.test(v.trim()), keyboard: 'number-pad' },
 ];
 
 export const REQUIRED_DEFS = FIELD_DEFS.filter((d) => d.required);
 
 // Fields grouped by page and section, in form order (used by the Review screen).
-export const FIELD_GROUPS: { page: 1 | 2; section: string; defs: FieldDef[] }[] = [];
+export const FIELD_GROUPS: { page: PageNo; section: string; defs: FieldDef[] }[] = [];
 for (const d of FIELD_DEFS) {
   const g = FIELD_GROUPS.find((x) => x.page === d.page && x.section === d.section);
   if (g) g.defs.push(d);
