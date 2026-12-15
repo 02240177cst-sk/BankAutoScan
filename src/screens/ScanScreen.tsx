@@ -15,7 +15,7 @@ import { C } from '../theme';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const PAGES: PageNo[] = [1, 2, 3];
+const PAGES: PageNo[] = [1, 2, 3, 4];
 
 // Fake paper form with green highlight boxes, used in demo mode.
 function SamplePaper({ draft }: { draft: Draft }) {
@@ -57,7 +57,7 @@ export default function ScanScreen() {
   }, [settings.sample, scanDraft, setScanDraft]);
 
   const live = !settings.sample;
-  const photos = scanDraft?.photos ?? [null, null, null];
+  const photos = scanDraft?.photos ?? PAGES.map(() => null);
   const pagesDone = PAGES.every((p) => !!photos[p - 1]);
   const firstMissing = PAGES.find((p) => !photos[p - 1]) ?? null;
   // Which page the full-screen camera is capturing (null = show the results).
@@ -143,7 +143,7 @@ export default function ScanScreen() {
             </View>
 
             <View style={[s.bottomBar, { bottom: 24 + bottomPad }]}>
-              <Text style={s.tip}>Fit the whole page inside the green frame</Text>
+              <Text style={s.tip}>{target === 4 ? 'Keep the signature clear and inside the frame' : 'Fit the whole page inside the green frame'}</Text>
               <TouchableOpacity style={s.shutterBig} onPress={capture} disabled={busy}>
                 {busy ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={32} color="#fff" />}
               </TouchableOpacity>
@@ -239,10 +239,10 @@ export default function ScanScreen() {
                 </View>
               </View>
               {live && (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {PAGES.map((p) => (
-                    <View key={p} style={{ flex: 1 }}>
-                      <Btn kind="ghost" title={`Retake ${p}`} icon="camera-outline" onPress={() => setCapturing(p)} />
+                    <View key={p} style={{ width: '48.5%' }}>
+                      <Btn kind="ghost" title={`Retake page ${p}`} icon="camera-outline" onPress={() => setCapturing(p)} />
                     </View>
                   ))}
                 </View>
@@ -273,8 +273,8 @@ const s = StyleSheet.create({
   shutterBig: { width: 72, height: 72, borderRadius: 36, backgroundColor: C.primary, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', marginVertical: 8 },
   tip: { color: '#fff', fontSize: 13, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
 
-  thumbs: { flexDirection: 'row', gap: 8, padding: 12, height: 240, backgroundColor: '#1d2420' },
-  thumb: { flex: 1, borderRadius: 8, overflow: 'hidden', backgroundColor: '#333' },
+  thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12, paddingBottom: 28, backgroundColor: '#1d2420' },
+  thumb: { width: '48.5%', height: 150, borderRadius: 8, overflow: 'hidden', backgroundColor: '#333' },
   thumbTag: { position: 'absolute', top: 6, left: 6, backgroundColor: 'rgba(0,0,0,0.65)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   thumbTagText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   card: { backgroundColor: C.bg, marginTop: -16, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, minHeight: 300 },

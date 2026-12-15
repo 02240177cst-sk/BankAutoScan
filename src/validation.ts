@@ -46,9 +46,9 @@ const validDate = (minY: number, maxY: number) => (v: string) => {   // DD/MM/YY
 };
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
-// ---------- every field on the three pages ----------
-export const PAGE_COUNT = 3;
-export const PAGE_NAMES = ['Saving account opening', 'Customer information', 'Spouse & income'];
+// every field on the three pages
+export const PAGE_COUNT = 4;
+export const PAGE_NAMES = ['Saving account opening', 'Customer information', 'Spouse & income', 'Name, date & signature'];
 
 // Boxed fields (date, SMS mobile): the printed box borders can be read as "|", so drop them
 // instead of turning them into digits.
@@ -80,7 +80,8 @@ const JOINT_DEFS: FieldDef[] = [1, 2, 3, 4].flatMap((n): FieldDef[] => {
 });
 
 export const FIELD_DEFS: FieldDef[] = [
-  // ===== PAGE 1: Saving Account Opening Form =====
+
+  //  PAGE 1: Saving Account Opening Form =====
   { key: 'branch', label: 'Branch', page: 1, section: 'Account details', icon: 'business-outline', ocr: /^branch/i },
   { key: 'accDate', label: 'Date (DD/MM/YYYY)', page: 1, section: 'Account details', icon: 'calendar-outline',
     ocr: /^date\s*:/i, norm: normBoxDate, validate: validDate(YEAR - 1, YEAR + 1), keyboard: 'numbers-and-punctuation' },
@@ -101,7 +102,7 @@ export const FIELD_DEFS: FieldDef[] = [
   { key: 'atmCard', label: 'ATM / debit card', page: 1, section: 'Facilities required', icon: 'card-outline', options: YES_NO },
   { key: 'chequeBook', label: 'Cheque book', page: 1, section: 'Facilities required', icon: 'book-outline', options: YES_NO },
 
-  // ===== PAGE 2: Customer Information Form (Retail) =====
+  //  PAGE 2: Customer Information Form (Retail) =====
   { key: 'salutation', label: 'Salutation', page: 2, section: 'Personal details', icon: 'person-outline',
     options: ['Mr.', 'Miss', 'Mrs.', 'Other'] },
   { key: 'gender', label: 'Gender', page: 2, section: 'Personal details', icon: 'male-female-outline',
@@ -129,8 +130,8 @@ export const FIELD_DEFS: FieldDef[] = [
   { key: 'phone', label: 'Mobile number (8 digits)', page: 2, section: 'Contact', icon: 'call-outline',
     required: true, ocr: /^mobile\s*number/i, nth: 0, norm: normPhone,
     validate: validPhone, keyboard: 'phone-pad' },
-  { key: 'email', label: 'Email ID', page: 2, section: 'Contact', icon: 'mail-outline'},
-    //ocr: /^e-?mail(\s*id)?/i, validate: validEmail, keyboard: 'email-address' },
+  { key: 'email', label: 'Email ID (leave empty if none)', page: 2, section: 'Contact', icon: 'mail-outline',
+    ocr: /^e-?mail(\s*id)?/i, validate: validEmail, keyboard: 'email-address' },
   { key: 'taxPayerNo', label: 'Tax payer number', page: 2, section: 'Contact', icon: 'document-text-outline',
     ocr: /^tax\s*payer\s*number/i },
   { key: 'education', label: 'Education', page: 2, section: 'Contact', icon: 'school-outline',
@@ -145,8 +146,8 @@ export const FIELD_DEFS: FieldDef[] = [
 
   { key: 'employment', label: 'Employment', page: 2, section: 'Employment', icon: 'briefcase-outline',
     options: ['Employed', 'Self Employed', 'Unemployed', 'Other'] },
-  { key: 'employeeId', label: 'Employee ID', page: 2, section: 'Employment', icon: 'briefcase-outline', ocr: /^employee\s*id/i },
-  { key: 'organization', label: 'Name & address of organization', page: 2, section: 'Employment', icon: 'business-outline',
+  { key: 'employeeId', label: 'Employee ID (letters and numbers)', page: 2, section: 'Employment', icon: 'briefcase-outline', ocr: /^employee\s*id/i },
+  { key: 'organization', label: 'Name & address of organization (letters)', page: 2, section: 'Employment', icon: 'business-outline',
     ocr: /^name\s*&\s*address\s*of\s*organi[sz]ation/i },
   { key: 'designation', label: 'Current designation', page: 2, section: 'Employment', icon: 'ribbon-outline',
     ocr: /^current\s*designation/i },
@@ -160,7 +161,7 @@ export const FIELD_DEFS: FieldDef[] = [
   { key: 'guardianAddress', label: 'Guardian address', page: 2, section: 'Guardian (if unemployed)', icon: 'location-outline',
     ocr: /^address\s*:/i },
 
-  // ===== PAGE 3: Source of income + Spouse details =====
+  //  PAGE 3: Source of income + Spouse details =====
   { key: 'sourceIncome', label: 'Source of income', page: 3, section: 'Source of income', icon: 'cash-outline',
     options: ['Salary', 'Rental', 'Other'] },
   { key: 'salaryRange', label: 'Gross annual salary', page: 3, section: 'Source of income', icon: 'cash-outline',
@@ -180,6 +181,17 @@ export const FIELD_DEFS: FieldDef[] = [
     ocr: /^employment\s*details/i },
   { key: 'children', label: 'Number of children', page: 3, section: 'Spouse details', icon: 'happy-outline',
     ocr: /^number\s*of\s*children/i, norm: fixDigits, validate: (v) => /^\d{1,2}$/.test(v.trim()), keyboard: 'number-pad' },
+
+  
+  
+  // PAGE 4: Customer name, date and signature =====
+  { key: 'declName', label: 'Name of customer', page: 4, section: 'Customer declaration', icon: 'person-outline',
+    required: true, ocr: /^(?:name\s*of\s*(?:the\s*)?customer\s*:?|customer(?:'s)?\s*name\s*:?|name\s*:)/i,
+    norm: normName, validate: validName },
+  { key: 'declDate', label: 'Date (DD/MM/YYYY)', page: 4, section: 'Customer declaration', icon: 'calendar-outline',
+    ocr: /^date\s*:?/i, norm: normBoxDate, validate: validDate(YEAR - 1, YEAR + 1), keyboard: 'numbers-and-punctuation' },
+  { key: 'signed', label: 'Customer signature (check the page 4 photo)', page: 4, section: 'Customer declaration',
+    icon: 'create-outline', required: true, options: ['Signed'] },
 ];
 
 export const REQUIRED_DEFS = FIELD_DEFS.filter((d) => d.required);

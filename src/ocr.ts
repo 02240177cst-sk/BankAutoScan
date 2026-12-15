@@ -1,10 +1,10 @@
 import { Draft, Fields, PageNo } from './types';
 import { emptyFields, FIELD_DEFS, PAGE_COUNT } from './validation';
 
-// ---------- Demo mode: three sample forms (each has 3 pages) ----------
+// ---------- Demo mode: three sample forms (each has 4 pages) ----------
 const sample = (confidence: number, f: Fields): Draft => {
   const fields = { ...emptyFields(), ...f };
-  return { formId: fields.cid, confidence, fields, photos: ['demo', 'demo', 'demo'] };
+  return { formId: fields.cid, confidence, fields, photos: Array.from({ length: PAGE_COUNT }, () => 'demo') };
 };
 
 export const SAMPLES: Draft[] = [
@@ -23,6 +23,8 @@ export const SAMPLES: Draft[] = [
     sourceIncome: 'Salary', salaryRange: '300,001-500,000',
     maritalStatus: 'Married', spouseName: 'Pema Lhamo', spouseCid: '11205003456', spousePhone: '77210448',
     spouseEducation: 'Graduate', spouseEmployment: 'Teacher', children: '2',
+    // page 4: declaration
+    declName: 'Tashi Dorji', declDate: '15/12/2026', signed: 'Signed',
   }),
   sample(0.981, {
     branch: 'Punakha', accDate: '15/12/2026', accName: 'Karma Wangchuk',
@@ -35,6 +37,7 @@ export const SAMPLES: Draft[] = [
     houseNo: 'H-7', thramNo: '908', village: 'Samtengang', gewog: 'Shengana', dzongkhag: 'Punakha',
     employment: 'Self Employed', organization: 'Karma Crafts, Punakha', designation: 'Owner',
     sourceIncome: 'Other', salaryRange: '100,001-300,000', maritalStatus: 'Single',
+    declName: 'Karma Wangchuk', declDate: '15/12/2026', signed: 'Signed',
   }),
   // Deliberately flawed (10-digit CIDs, short phone, bad email) to show the "needs review" path.
   sample(0.91, {
@@ -46,6 +49,7 @@ export const SAMPLES: Draft[] = [
     idType: 'CID', cid: '1130500234', phone: '1721', email: 'sonam@example',
     dzongkhag: 'Paro', employment: 'Employed', organization: 'Sample Hospital, Paro',
     sourceIncome: 'Salary', salaryRange: '100,001-300,000', maritalStatus: 'Single',
+    declName: 'Sonam Choden', declDate: '31/02/2026',     // impossible date, and no signature ticked
   }),
 ];
 
@@ -115,6 +119,7 @@ const EXTRA_LABELS: Record<PageNo, string[]> = {
     'marital\\s*status', 'dependents', 'source\\(?s?\\)?\\s*of\\s*income', 'gross\\s*annual\\s*salary',
     'spouse\\s*details', 'others\\s*:',
   ],
+  4: ['signature', 'declaration', 'for\\s*office\\s*use'],
 };
 
 const labelCache: Partial<Record<PageNo, { split: RegExp; start: RegExp }>> = {};
