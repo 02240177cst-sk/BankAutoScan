@@ -130,7 +130,7 @@ export const FIELD_DEFS: FieldDef[] = [
     required: true, ocr: /^mobile\s*number/i, nth: 0, norm: normPhone,
     validate: validPhone, keyboard: 'phone-pad' },
   { key: 'email', label: 'Email ID', page: 2, section: 'Contact', icon: 'mail-outline',
-    ocr: /^e-?mail(\s*id)?/i, keyboard: 'email-address' },
+    ocr: /^e-?mail(\s*id)?/i, validate: validEmail, keyboard: 'email-address' },
   { key: 'taxPayerNo', label: 'Tax payer number', page: 2, section: 'Contact', icon: 'document-text-outline',
     ocr: /^tax\s*payer\s*number/i },
   { key: 'education', label: 'Education', page: 2, section: 'Contact', icon: 'school-outline',
