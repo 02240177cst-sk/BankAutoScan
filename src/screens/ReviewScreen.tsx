@@ -76,11 +76,11 @@ export default function ReviewScreen({ route, navigation }: NativeStackScreenPro
                 {g.section}
               </Text>
 
-              {/* Page 4: show the signature page photo large, so staff can check the signature */}
-              {g.page === 4 && draft.photos[3] && draft.photos[3] !== 'demo' ? (
-                <TouchableOpacity onPress={() => setZoom(draft.photos[3]!)}
+              {/* Page 5: show the signature page photo large, so staff can check the signature */}
+              {g.page === 5 && draft.photos[4] && draft.photos[4] !== 'demo' ? (
+                <TouchableOpacity onPress={() => setZoom(draft.photos[4]!)}
                   style={{ height: 170, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.border, marginBottom: 12, backgroundColor: C.card }}>
-                  <Image source={{ uri: draft.photos[3]! }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+                  <Image source={{ uri: draft.photos[4]! }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
                   <View style={{ position: 'absolute', top: 6, left: 6 }}><Chip text="Signature page · tap to enlarge" tone="muted" /></View>
                 </TouchableOpacity>
               ) : null}
