@@ -21,7 +21,7 @@ export const SAMPLES: Draft[] = [
     idType: 'CID', cid: '10901000123', issuedOn: '10/03/2018', expiresOn: '09/03/2028',
     phone: '17382947', email: 'tashi.dorji@example.com', taxPayerNo: 'TPN-48213', education: 'Graduate',
     houseNo: 'H-42', thramNo: '1234', village: 'Chang', gewog: 'Chang', dzongkhag: 'Thimphu',
-    employment: 'Employed', employeeId: 'EMP-2041', organization: 'Sample College, Thimphu', designation: 'Lecturer',
+    employment: 'Employed', employeeId: 'EMP-2041', organization: 'Royal Thimphu College, Thimphu', designation: 'Lecturer',
     // page 4: income and spouse
     sourceIncome: 'Salary', salaryRange: '300,001-500,000',
     maritalStatus: 'Married', spouseName: 'Pema Lhamo', spouseCid: '11205003456', spousePhone: '77210448',

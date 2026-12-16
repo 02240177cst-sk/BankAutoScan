@@ -22,7 +22,7 @@ export type FieldDef = {
   keyboard?: 'default' | 'email-address' | 'phone-pad' | 'number-pad' | 'numbers-and-punctuation';
 };
 
-// ---------- helpers ----------
+// helpers 
 // Fix common OCR mix-ups inside numbers (O -> 0, l/I -> 1), keep digits only.
 export const fixDigits = (s: string) =>
   s.replace(/[Oo]/g, '0').replace(/[lI|]/g, '1').replace(/\D/g, '');
@@ -47,7 +47,7 @@ const validDate = (minY: number, maxY: number) => (v: string) => {   // DD/MM/YY
 };
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
-// ---------- every field on the five pages ----------
+// Every field on the five pages 
 export const PAGE_COUNT = 5;
 export const PAGE_NAMES = [
   'Saving account opening', 'Nominee declaration', 'Customer information', 'Spouse & income', 'Name, date & signature',
@@ -71,13 +71,13 @@ const YES_NO = ['Yes', 'No'];
 const JOINT_DEFS: FieldDef[] = [1, 2, 3, 4, 5].flatMap((n): FieldDef[] => {
   const section = 'Joint holders (not needed for Single)';
   return [
-    { key: `jh${n}Name`, label: `Joint holder ${n} · name`, page: 1, section, icon: 'people-outline',
+    { key: `jh${n}Name`, label: `Joint holder ${n} · Name`, page: 1, section, icon: 'people-outline',
       row: { n, part: 'name' } },
     { key: `jh${n}Cid`, label: `Joint holder ${n} · CID (11 digits)`, page: 1, section, icon: 'card-outline',
       row: { n, part: 'cid' }, norm: fixDigits, validate: validCid, keyboard: 'number-pad' },
-    { key: `jh${n}Bnb`, label: `Joint holder ${n} · has BNB A/C`, page: 1, section, icon: 'business-outline',
+    { key: `jh${n}Bnb`, label: `Joint holder ${n} · Has BNB A/C`, page: 1, section, icon: 'business-outline',
       options: YES_NO },
-    { key: `jh${n}Acc`, label: `Joint holder ${n} · A/c no.`, page: 1, section, icon: 'document-text-outline',
+    { key: `jh${n}Acc`, label: `Joint holder ${n} ·If yes, A/c No.`, page: 1, section, icon: 'document-text-outline',
       row: { n, part: 'acc' }, norm: fixDigits, keyboard: 'number-pad' },
   ];
 });
@@ -238,7 +238,7 @@ export const emptyFields = (): Fields => {
   return f;
 };
 
-// ---------- checking ----------
+// checking 
 export function fieldStatus(def: FieldDef, value: string | undefined): FieldStatus {
   const v = (value ?? '').trim();
   if (!v) return def.required ? 'check' : 'optional';
