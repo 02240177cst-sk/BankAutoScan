@@ -15,7 +15,7 @@ import { C } from '../theme';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const PAGES: PageNo[] = [1, 2, 3, 4];
+const PAGES: PageNo[] = [1, 2, 3, 4, 5];
 
 // Fake paper form with green highlight boxes, used in demo mode.
 function SamplePaper({ draft }: { draft: Draft }) {
@@ -143,7 +143,8 @@ export default function ScanScreen() {
             </View>
 
             <View style={[s.bottomBar, { bottom: 24 + bottomPad }]}>
-              <Text style={s.tip}>{target === 4 ? 'Keep the signature clear and inside the frame' : 'Fit the whole page inside the green frame'}</Text>
+              
+              <Text style={s.tip}>{target === 5 ? 'Keep the signature clear and inside the frame' : 'Fit the whole page inside the green frame'}</Text>
               <TouchableOpacity style={s.shutterBig} onPress={capture} disabled={busy}>
                 {busy ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={32} color="#fff" />}
               </TouchableOpacity>

@@ -1,7 +1,7 @@
 import { Draft, Fields, PageNo } from './types';
 import { emptyFields, FIELD_DEFS, PAGE_COUNT } from './validation';
 
-// ---------- Demo mode: three sample forms (each has 4 pages) ----------
+// ---------- Demo mode: three sample forms (each has 5 pages) ----------
 const sample = (confidence: number, f: Fields): Draft => {
   const fields = { ...emptyFields(), ...f };
   return { formId: fields.cid, confidence, fields, photos: Array.from({ length: PAGE_COUNT }, () => 'demo') };
@@ -13,17 +13,20 @@ export const SAMPLES: Draft[] = [
     branch: 'Thimphu', accDate: '15/12/2026', accName: 'Tashi Dorji',
     accountType: 'Normal Savings', currency: 'Nu.', modeOfOperation: 'Single',
     smsMobile: '17382947', mPay: 'Yes', internetBanking: 'Yes', atmCard: 'Yes', chequeBook: 'No',
-    // page 2: customer information
+    // page 2: nominee declaration
+    nom1Name: 'Pema Lhamo', nom1Dob: '02/05/1996', nom1Relation: 'Wife', nom1Cid: '11205003456',
+    nom1Phone: '77210448', nom1Pct: '100',
+    // page 3: customer information
     salutation: 'Mr.', gender: 'Male', fullName: 'Tashi Dorji', dob: '14/08/1995', nationality: 'Bhutanese',
     idType: 'CID', cid: '10901000123', issuedOn: '10/03/2018', expiresOn: '09/03/2028',
     phone: '17382947', email: 'tashi.dorji@example.com', taxPayerNo: 'TPN-48213', education: 'Graduate',
     houseNo: 'H-42', thramNo: '1234', village: 'Chang', gewog: 'Chang', dzongkhag: 'Thimphu',
     employment: 'Employed', employeeId: 'EMP-2041', organization: 'Sample College, Thimphu', designation: 'Lecturer',
-    // page 3: income and spouse
+    // page 4: income and spouse
     sourceIncome: 'Salary', salaryRange: '300,001-500,000',
     maritalStatus: 'Married', spouseName: 'Pema Lhamo', spouseCid: '11205003456', spousePhone: '77210448',
     spouseEducation: 'Graduate', spouseEmployment: 'Teacher', children: '2',
-    // page 4: declaration
+    // page 5: declaration
     declName: 'Tashi Dorji', declDate: '15/12/2026', signed: 'Signed',
   }),
   sample(0.981, {
@@ -31,6 +34,10 @@ export const SAMPLES: Draft[] = [
     accountType: 'Normal Savings', currency: 'Nu.', modeOfOperation: 'Any One',
     jh1Name: 'Pema Wangmo', jh1Cid: '10805001234', jh1Bnb: 'Yes', jh1Acc: '100200300',
     smsMobile: '77210448', mPay: 'Yes', internetBanking: 'No', atmCard: 'Yes', chequeBook: 'No',
+    nom1Name: 'Dorji Wangchuk', nom1Dob: '10/10/1960', nom1Relation: 'Father', nom1Cid: '10102000123',
+    nom1Phone: '17111222', nom1Pct: '60',
+    nom2Name: 'Sonam Wangmo', nom2Dob: '12/12/1965', nom2Relation: 'Mother', nom2Cid: '10102000456',
+    nom2Phone: '17333444', nom2Pct: '40',
     salutation: 'Mr.', gender: 'Male', fullName: 'Karma Wangchuk', dob: '03/02/1998', nationality: 'Bhutanese',
     idType: 'CID', cid: '10710009876', issuedOn: '21/06/2019', expiresOn: '20/06/2029',
     phone: '77210448', email: 'karma.w@example.com', education: 'Post Graduate',
@@ -45,6 +52,8 @@ export const SAMPLES: Draft[] = [
     accountType: 'Pensioners Savings', currency: 'Nu.', modeOfOperation: 'Any Two',
     jh1Name: 'Dorji Wangmo', jh1Cid: '1080500123', jh1Bnb: 'No', smsMobile: '171',
     mPay: 'No', internetBanking: 'No', atmCard: 'Yes', chequeBook: 'Yes',
+    nom1Name: 'Dorji Wangmo', nom1Dob: '01/01/1990', nom1Relation: 'Sister', nom1Cid: '1130500999',   // 10-digit CID
+    nom1Phone: '17555666', nom1Pct: '150',                                                            // over 100 %
     salutation: 'Miss', gender: 'Female', fullName: 'Sonam Choden', dob: '11/09/1992', nationality: 'Bhutanese',
     idType: 'CID', cid: '1130500234', phone: '1721', email: 'sonam@example',
     dzongkhag: 'Paro', employment: 'Employed', organization: 'Sample Hospital, Paro',
@@ -105,21 +114,22 @@ export async function ocrText(base64: string, apiKey: string): Promise<string> {
 const EXTRA_LABELS: Record<PageNo, string[]> = {
   1: [
     'customer\\s*detail', 'account\\s*type', 'currency', 'mode\\s*of\\s*operation',
-    'joint\\s*holder\\s*details', 'joint\\s*holder\\s*[1-4]\\s*:', 'facilities\\s*required',
+    'joint\\s*holder\\s*details', 'joint\\s*holder\\s*[1-5]\\s*:', 'facilities\\s*required',
     'cid\\s*no\\.?', 'has\\s*bnb', 'for\\s*sms\\s*alert',
     '(?:\\d\\.\\s*)?mpay', '(?:\\d\\.\\s*)?internet\\s*banking', '(?:\\d\\.\\s*)?atm\\s*\\/?\\s*debit\\s*card',
     '(?:\\d\\.\\s*)?cheque\\s*book',
   ],
-  2: [
+  2: ['nominee\\s*declaration', 'nominee\\s*[1-3]\\s*:?'],
+  3: [
     'permanent\\s*address', 'employment\\s*&\\s*correspondence\\s*address',
     'if\\s*unemployed\\s*provide\\s*guardian\\s*details', 'salutation', 'gender', 'nationality',
     'id\\s*type', 'education\\s*:', 'employment\\s*:',
   ],
-  3: [
+  4: [
     'marital\\s*status', 'dependents', 'source\\(?s?\\)?\\s*of\\s*income', 'gross\\s*annual\\s*salary',
     'spouse\\s*details', 'others\\s*:',
   ],
-  4: ['signature', 'declaration', 'for\\s*office\\s*use'],
+  5: ['signature', 'declaration', 'for\\s*office\\s*use'],
 };
 
 const labelCache: Partial<Record<PageNo, { split: RegExp; start: RegExp }>> = {};
@@ -171,6 +181,35 @@ function jointRow(lines: string[], n: number, start: RegExp) {
   return { name, cid, acc };
 }
 
+// One row of the nominee table: "Nominee 1:  <name>  <DOB>  <relation>  <11-digit CID>  <contact no.>  <% to be paid>"
+const lettersOnly = (t: string) => t.replace(/[^A-Za-z .'-]/g, ' ').replace(/\s+/g, ' ').trim();
+function nomineeRow(lines: string[], n: number, start: RegExp) {
+  const row = grab(lines, new RegExp(`^nominee\\s*${n}\\s*:?`, 'i'), 0, start);
+  const dateM = row.match(/\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{4}/);
+  const dob = dateM ? dateM[0] : '';
+  const firstDigit = (t: string) => t.search(/\d/);
+
+  let name: string;
+  let after: string;
+  if (dateM && dateM.index !== undefined) {              // name is everything before the date
+    name = lettersOnly(row.slice(0, dateM.index));
+    after = row.slice(dateM.index + dob.length);
+  } else {                                               // no date found: name is the text before the first digit
+    const i = firstDigit(row);
+    name = lettersOnly(i < 0 ? row : row.slice(0, i));
+    after = i < 0 ? '' : row.slice(i);
+  }
+  const cidM = after.match(/\d{11}/);
+  const cut = cidM && cidM.index !== undefined ? cidM.index : (firstDigit(after) < 0 ? after.length : firstDigit(after));
+  const relation = lettersOnly(after.slice(0, cut));     // the words between the date and the CID
+  const cid = cidM ? cidM[0] : '';
+  const tail = cidM && cidM.index !== undefined ? after.slice(cidM.index + 11) : after.slice(cut);
+  const ph = tail.match(/(?:\+?\s*975\s*)?(\d{8})(?!\d)/);
+  const phone = ph ? ph[1] : '';
+  const pm = (ph ? tail.replace(ph[0], ' ') : tail).match(/(\d{1,3})\s*%?\s*$/);
+  return { name, dob, relation, cid, phone, pct: pm ? pm[1] : '' };
+}
+
 // Reads every text field that lives on the given page.
 export function parsePage(text: string, page: PageNo): Fields {
   const { split, start } = labelsFor(page);
@@ -182,6 +221,7 @@ export function parsePage(text: string, page: PageNo): Fields {
     if (d.page !== page) continue;
     let raw: string;
     if (d.row) raw = jointRow(lines, d.row.n, start)[d.row.part];
+    else if (d.nominee) raw = nomineeRow(lines, d.nominee.n, start)[d.nominee.col];
     else if (d.ocr) raw = grab(lines, d.ocr, d.nth ?? 0, start);
     else continue;                      // tick-box fields are set by tapping
     out[d.key] = d.norm ? d.norm(raw) : raw;

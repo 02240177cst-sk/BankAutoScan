@@ -26,12 +26,13 @@
 // };
 
 export type FieldKey = string;
-export type PageNo = 1 | 2 | 3 | 4;
+export type PageNo = 1 | 2 | 3 | 4 | 5;
 export type Fields = Record<string, string>;
 export type Status = 'pending' | 'registered';
 
 // photos[0] = page 1 (Saving account opening), photos[1] = page 2 (Customer information),
 // photos[2] = page 3 (Spouse details & income), photos[3] = page 4 (customername, date, & signature).
+// photos[4] = page 5 (customer name, date & signature).
 // A photo is a file URI, 'demo' for the built-in samples, or null if not captured yet.
 export type Draft = {
   formId: string;
