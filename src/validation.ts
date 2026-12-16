@@ -88,13 +88,13 @@ const NOMINEE_COLS: {
   key: string; label: string; icon: string;
   norm?: (v: string) => string; validate?: (v: string) => boolean; keyboard?: FieldDef['keyboard'];
 }[] = [
-  { col: 'name', key: 'Name', label: 'name', icon: 'person-outline', norm: normName, validate: validName },
+  { col: 'name', key: 'Name', label: 'Name of Nominee(s)', icon: 'person-outline', norm: normName, validate: validName },
   { col: 'dob', key: 'Dob', label: 'DOB (DD/MM/YYYY)', icon: 'calendar-outline', norm: normDate,
     validate: validDate(1900, YEAR), keyboard: 'numbers-and-punctuation' },
-  { col: 'relation', key: 'Relation', label: 'relation', icon: 'git-network-outline' },
+  { col: 'relation', key: 'Relation', label: 'Relation to Customer', icon: 'git-network-outline' },
   { col: 'cid', key: 'Cid', label: 'CID (11 digits)', icon: 'card-outline', norm: fixDigits,
     validate: validCid, keyboard: 'number-pad' },
-  { col: 'phone', key: 'Phone', label: 'contact no. (8 digits)', icon: 'call-outline', norm: normPhone,
+  { col: 'phone', key: 'Phone', label: 'Contact No. (8 digits)', icon: 'call-outline', norm: normPhone,
     validate: validPhone, keyboard: 'phone-pad' },
   { col: 'pct', key: 'Pct', label: '% to be paid (1-100)', icon: 'pie-chart-outline', norm: fixDigits,
     validate: (v) => /^\d{1,3}$/.test(v.trim()) && +v >= 1 && +v <= 100, keyboard: 'number-pad' },
