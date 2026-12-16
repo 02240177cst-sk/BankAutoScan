@@ -1,8 +1,8 @@
 export const C = {
-  primary: '#190ae7',
+  primary: '#4e42f7',
   primaryDark: '#0F4A39',
   tint: '#eaf1ef',
-  bg: '#180303',
+  bg: '#130505',
   card: '#011109',
   text: '#f9fcfb',
   sub: '#5F6F68',

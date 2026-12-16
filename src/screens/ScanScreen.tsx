@@ -265,7 +265,7 @@ const s = StyleSheet.create({
   paperValue: { fontSize: 10, color: '#14614B' },
   detected: { position: 'absolute', bottom: 8, alignSelf: 'center' },
 
-  fullFrame: { position: 'absolute', left: 18, right: 18, borderWidth: 3, borderColor: '#2FBF86', borderRadius: 12 },
+  fullFrame: { position: 'absolute', left: 18, right: 18, borderWidth: 3, borderColor: '#a10303', borderRadius: 12 },
   topBar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   closeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   banner: { backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
