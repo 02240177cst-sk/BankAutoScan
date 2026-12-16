@@ -108,7 +108,7 @@ const NOMINEE_DEFS: FieldDef[] = [1, 2, 3].flatMap((n): FieldDef[] =>
 
 export const FIELD_DEFS: FieldDef[] = [
 
-  // ===== PAGE 1: Saving Account Opening Form =====
+  //  PAGE 1: Saving Account Opening Form 
   { key: 'branch', label: 'Branch', page: 1, section: 'Account details', icon: 'business-outline', ocr: /^branch/i },
   { key: 'accDate', label: 'Date (DD/MM/YYYY)', page: 1, section: 'Account details', icon: 'calendar-outline',
     ocr: /^date\s*:/i, norm: normBoxDate, validate: validDate(YEAR - 1, YEAR + 1), keyboard: 'numbers-and-punctuation' },
@@ -129,10 +129,10 @@ export const FIELD_DEFS: FieldDef[] = [
   { key: 'atmCard', label: 'ATM / debit card', page: 1, section: 'Facilities required', icon: 'card-outline', options: YES_NO },
   { key: 'chequeBook', label: 'Cheque book', page: 1, section: 'Facilities required', icon: 'book-outline', options: YES_NO },
 
-  // ===== PAGE 2: Nominee Declaration =====
+  //  PAGE 2: Nominee Declaration 
   ...NOMINEE_DEFS,
 
-  // ===== PAGE 3: Customer Information Form (Retail) =====
+  //  PAGE 3: Customer Information Form (Retail) 
   { key: 'salutation', label: 'Salutation', page: 3, section: 'Personal details', icon: 'person-outline',
     options: ['Mr.', 'Miss', 'Mrs.', 'Other'] },
   { key: 'gender', label: 'Gender', page: 3, section: 'Personal details', icon: 'male-female-outline',
@@ -191,7 +191,7 @@ export const FIELD_DEFS: FieldDef[] = [
   { key: 'guardianAddress', label: 'Guardian address', page: 3, section: 'Guardian (if unemployed)', icon: 'location-outline',
     ocr: /^address\s*:/i },
 
-  // ===== PAGE 4: Source of income + Spouse details =====
+  //  PAGE 4: Source of income + Spouse details 
   { key: 'sourceIncome', label: 'Source of income', page: 4, section: 'Source of income', icon: 'cash-outline',
     options: ['Salary', 'Rental', 'Other'] },
   { key: 'salaryRange', label: 'Gross annual salary', page: 4, section: 'Source of income', icon: 'cash-outline',
@@ -212,14 +212,14 @@ export const FIELD_DEFS: FieldDef[] = [
   { key: 'children', label: 'Number of children', page: 4, section: 'Spouse details', icon: 'happy-outline',
     ocr: /^number\s*of\s*children/i, norm: fixDigits, validate: (v) => /^\d{1,2}$/.test(v.trim()), keyboard: 'number-pad' },
 
-  // ===== PAGE 5: Customer name, date and signature =====
+  //  PAGE 5: Customer name, date and signature 
   { key: 'declName', label: 'Name of customer', page: 5, section: 'Customer declaration', icon: 'person-outline',
     required: true, ocr: /^(?:name\s*of\s*(?:the\s*)?customer\s*:?|customer(?:'s)?\s*name\s*:?|name\s*:)/i,
     norm: normName, validate: validName },
   { key: 'declDate', label: 'Date (DD/MM/YYYY)', page: 5, section: 'Customer declaration', icon: 'calendar-outline',
     ocr: /^date\s*:?/i, norm: normBoxDate, validate: validDate(YEAR - 1, YEAR + 1), keyboard: 'numbers-and-punctuation' },
   { key: 'signed', label: 'Customer signature (check the page 5 photo)', page: 5, section: 'Customer declaration',
-    icon: 'create-outline', required: true, options: ['Signed'] },
+    icon: 'create-outline', required: true, options: ['Signed', 'Not Signed'] }, 
 ];
 
 export const REQUIRED_DEFS = FIELD_DEFS.filter((d) => d.required);
